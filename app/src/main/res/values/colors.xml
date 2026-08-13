@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Background Scuro / Carbonio -->
+    <color name="bg_dark">#121212</color>
+    <color name="card_bg">#1E1E1E</color>
+
+    <!-- BMW Amber / Arancio Quadro Strumenti E46 -->
+    <color name="bmw_amber">#FF5500</color>
+    <color name="bmw_amber_light">#FF7722</color>
+
+    <!-- M-Power Accent Colors -->
+    <color name="m_blue">#0066B1</color>
+    <color name="m_purple">#1D2361</color>
+    <color name="m_red">#E51937</color>
+
+    <color name="text_white">#FFFFFF</color>
+    <color name="text_gray">#A0A0A0</color>
+
+    <!-- Standard Colors -->
+    <color name="black">#FF000000</color>
+    <color name="white">#FFFFFFFF</color>
+</resources>

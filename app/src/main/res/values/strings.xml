@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">E46 OBD Diagnostic</string>
+    <string name="checksum_result">C Native Test -> Checksum DS2: 0x%1$02X</string>
+</resources>
