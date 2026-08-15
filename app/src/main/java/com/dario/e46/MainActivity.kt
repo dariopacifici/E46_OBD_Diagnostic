@@ -235,18 +235,18 @@ class MainActivity : AppCompatActivity() {
 
     private fun detectVehicleModules() {
         thread {
-            // Ping DME via DS2
+            // Ping DME via DS2 (invio stringa HEX ASCII)
             val dmePing = byteArrayOf(0x12.toByte(), 0x04.toByte(), 0x00.toByte(), 0x16.toByte())
-            bluetoothManager.sendCommand(dmePing)
+            bluetoothManager.sendDs2Frame(dmePing)
             Thread.sleep(200)
             val bufferDme = ByteArray(32)
-            val readDme = bluetoothManager.readResponse(bufferDme)
+            val readDme = bluetoothManager.readDs2Response(bufferDme)
 
             // Se DS2 non risponde, tentiamo fallback PID OBD-II standard (0100)
             if (readDme <= 0) {
-                bluetoothManager.sendCommand("0100\r".toByteArray())
+                bluetoothManager.sendDs2Frame("0100".toByteArray())
                 Thread.sleep(200)
-                val readObdFallback = bluetoothManager.readResponse(bufferDme)
+                val readObdFallback = bluetoothManager.readDs2Response(bufferDme)
                 isDmeAvailable = readObdFallback > 0
             } else {
                 isDmeAvailable = true
@@ -254,10 +254,10 @@ class MainActivity : AppCompatActivity() {
 
             // Ping GM5 via DS2 (Pin 8)
             val gm5Ping = byteArrayOf(0x00.toByte(), 0x04.toByte(), 0x00.toByte(), 0x04.toByte())
-            bluetoothManager.sendCommand(gm5Ping)
+            bluetoothManager.sendDs2Frame(gm5Ping)
             Thread.sleep(200)
             val bufferGm5 = ByteArray(32)
-            val readGm5 = bluetoothManager.readResponse(bufferGm5)
+            val readGm5 = bluetoothManager.readDs2Response(bufferGm5)
 
             isGm5Available = readGm5 > 0 && bufferGm5[0] != 0x3F.toByte()
 
@@ -292,9 +292,9 @@ class MainActivity : AppCompatActivity() {
 
             while (isPollingActive && !bluetoothManager.isMockMode) {
                 // Interrogazione DME (DS2)
-                bluetoothManager.sendCommand(dmeRequest)
+                bluetoothManager.sendDs2Frame(dmeRequest)
                 val dmeBuffer = ByteArray(64)
-                val dmeBytes = bluetoothManager.readResponse(dmeBuffer)
+                val dmeBytes = bluetoothManager.readDs2Response(dmeBuffer)
 
                 if (dmeBytes > 0) {
                     val parsedDme = parseDmeLiveDataNative(dmeBuffer.copyOf(dmeBytes))
@@ -314,9 +314,9 @@ class MainActivity : AppCompatActivity() {
                 Thread.sleep(100)
 
                 // Interrogazione EGS Cambio
-                bluetoothManager.sendCommand(egsRequest)
+                bluetoothManager.sendDs2Frame(egsRequest)
                 val egsBuffer = ByteArray(32)
-                val egsBytes = bluetoothManager.readResponse(egsBuffer)
+                val egsBytes = bluetoothManager.readDs2Response(egsBuffer)
 
                 if (egsBytes > 0) {
                     val gearString = parseEgsGearPosition(egsBuffer.copyOf(egsBytes))
@@ -332,9 +332,9 @@ class MainActivity : AppCompatActivity() {
 
     private fun pollObdStandardRpm() {
         // PID 010C per Giri Motore
-        bluetoothManager.sendCommand("010C\r".toByteArray())
+        bluetoothManager.sendDs2Frame("010C".toByteArray())
         val buffer = ByteArray(64)
-        val bytes = bluetoothManager.readResponse(buffer)
+        val bytes = bluetoothManager.readDs2Response(buffer)
         if (bytes > 0) {
             val response = String(buffer, 0, bytes).replace(" ", "")
             if (response.contains("410C") && response.length >= 8) {
@@ -360,10 +360,10 @@ class MainActivity : AppCompatActivity() {
 
         thread {
             val dtcRequest = byteArrayOf(0x12.toByte(), 0x04.toByte(), 0x07.toByte(), 0x11.toByte())
-            bluetoothManager.sendCommand(dtcRequest)
+            bluetoothManager.sendDs2Frame(dtcRequest)
 
             val buffer = ByteArray(64)
-            val bytesRead = bluetoothManager.readResponse(buffer)
+            val bytesRead = bluetoothManager.readDs2Response(buffer)
 
             runOnUiThread {
                 if (bytesRead > 0) {
@@ -458,9 +458,9 @@ class MainActivity : AppCompatActivity() {
     private fun readGm5Status() {
         thread {
             val gm5Cmd = byteArrayOf(0x00.toByte(), 0x04.toByte(), 0x00.toByte(), 0x04.toByte())
-            bluetoothManager.sendCommand(gm5Cmd)
+            bluetoothManager.sendDs2Frame(gm5Cmd)
             val buffer = ByteArray(32)
-            val bytes = bluetoothManager.readResponse(buffer)
+            val bytes = bluetoothManager.readDs2Response(buffer)
 
             runOnUiThread {
                 if (bytes > 0) {

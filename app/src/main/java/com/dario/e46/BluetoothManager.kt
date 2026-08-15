@@ -88,32 +88,91 @@ class BluetoothManager(
         }
     }
 
-    private fun initElm327ForDs2() {
+    fun initElm327ForDs2(): Boolean {
         val initCommands = listOf(
             "AT Z\r",       // Reset ELM327
-            "ATE0\r",      // Echo OFF
-            "ATL0\r",      // Linefeed OFF
-            "AT SP 3\r",   // Forzatura Protocollo ISO 9141-2 (5 baud init, K-Line per E46)
-            "AT AL\r"      // Allow Long messages
+            "ATE0\r",       // Echo OFF
+            "ATL0\r",       // Linefeed OFF
+            "AT ST 32\r",   // Timeout a 200ms
+            "AT SP 3\r",    // Protocollo ISO 9141-2 (K-Line)
+            "AT IB 96\r",   // Baud rate K-Line a 9600 baud (DS2)
+            "AT AL\r"        // Permette messaggi lunghi (> 7 byte)
         )
 
         for (cmd in initCommands) {
-            try {
-                log("TX: ${cmd.trim()}")
-                outputStream?.write(cmd.toByteArray())
-                outputStream?.flush()
-                Thread.sleep(300)
+            sendCommandString(cmd)
+            Thread.sleep(100)
+        }
+        return true
+    }
 
-                val buffer = ByteArray(128)
-                val bytesRead = inputStream?.read(buffer) ?: 0
-                if (bytesRead > 0) {
-                    val rxStr = String(buffer, 0, bytesRead).trim().replace(">", "")
-                    log("RX: $rxStr")
-                }
-            } catch (e: Exception) {
-                log("[ERRORE INIT CMD] ${e.message}")
-                e.printStackTrace()
+    private fun sendCommandString(cmd: String) {
+        if (isMockMode) return
+        try {
+            outputStream?.write(cmd.toByteArray(Charsets.US_ASCII))
+            outputStream?.flush()
+            log("TX (ELM CMD): ${cmd.trim()}")
+        } catch (e: Exception) {
+            log("ERRORE TX ELM: ${e.message}")
+        }
+    }
+
+    // Invia frame DS2 convertendo i byte in stringa HEX ASCII terminata da \r
+    fun sendDs2Frame(bytes: ByteArray) {
+        if (isMockMode) return
+
+        try {
+            // Converte l'array di byte [0x12, 0x04, 0x00, 0x16] nella stringa "12040016\r"
+            val hexString = bytes.joinToString("") { "%02X".format(it) } + "\r"
+
+            outputStream?.write(hexString.toByteArray(Charsets.US_ASCII))
+            outputStream?.flush()
+
+            log("TX (ELM HEX): ${hexString.trim()}")
+        } catch (e: Exception) {
+            log("ERRORE TX: ${e.message}")
+        }
+    }
+
+    // Lettura e conversione della risposta stringa HEX dell'ELM327 in ByteArray per la NDK/JNI
+    fun readDs2Response(buffer: ByteArray): Int {
+        if (isMockMode) return 0
+
+        try {
+            val rawBuffer = ByteArray(256)
+            val bytesRead = inputStream?.read(rawBuffer) ?: 0
+            if (bytesRead <= 0) return 0
+
+            val responseString = String(rawBuffer, 0, bytesRead, Charsets.US_ASCII)
+                .replace(" ", "")
+                .replace("\r", "")
+                .replace("\n", "")
+                .replace(">", "") // Rimuove il prompt ELM327
+
+            log("RX (ELM ASCII): $responseString")
+
+            // Se l'ELM risponde NO DATA, ERROR o stringa vuota
+            if (responseString.isEmpty() || responseString.contains("NODATA") || responseString.contains("ERROR")) {
+                return 0
             }
+
+            // Convertiamo la stringa esadecimale (es. "120500...") di nuovo in ByteArray per la JNI
+            val cleanHex = responseString.filter { it.isDigit() || it in 'A'..'F' || it in 'a'..'f' }
+            var outIndex = 0
+            var i = 0
+            while (i < cleanHex.length - 1 && outIndex < buffer.size) {
+                val byteValue = cleanHex.substring(i, i + 2).toIntOrNull(16)
+                if (byteValue != null) {
+                    buffer[outIndex] = byteValue.toByte()
+                    outIndex++
+                }
+                i += 2
+            }
+
+            return outIndex
+        } catch (e: Exception) {
+            log("ERRORE RX: ${e.message}")
+            return 0
         }
     }
 
