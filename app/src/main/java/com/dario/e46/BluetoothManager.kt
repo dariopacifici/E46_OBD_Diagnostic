@@ -22,7 +22,6 @@ class BluetoothManager {
     @SuppressLint("MissingPermission")
     fun connectToDevice(device: BluetoothDevice?): Boolean {
         if (isMockMode || device == null) {
-            // In modalità Mock la connessione simulata ha sempre successo
             isMockMode = true
             return true
         }
@@ -33,11 +32,37 @@ class BluetoothManager {
             inputStream = socket?.inputStream
             outputStream = socket?.outputStream
             isMockMode = false
+
+            // Sequenza di inizializzazione ELM327 per K-Line / BMW DS2
+            initElm327ForDs2()
             true
         } catch (e: Exception) {
             e.printStackTrace()
             close()
             false
+        }
+    }
+
+    private fun initElm327ForDs2() {
+        // Sequenza comandi AT per configurare l'ELM327 in modalità K-Line passthrough
+        val initCommands = listOf(
+            "AT Z\r",       // Reset ELM327
+            "ATE0\r",       // Echo OFF
+            "AT SP 0\r",    // Protocollo Automatico/ISO
+            "AT AL\r",      // Allow Long messages (fondamentale per frame DS2)
+            "AT IB 10\r"    // Set ISO baud rate a 9600 baud (standard DS2 BMW)
+        )
+
+        for (cmd in initCommands) {
+            try {
+                outputStream?.write(cmd.toByteArray())
+                outputStream?.flush()
+                Thread.sleep(200) // Piccola pausa per permettere all'ELM di rispondere OK
+                val buffer = ByteArray(32)
+                inputStream?.read(buffer)
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
         }
     }
 
