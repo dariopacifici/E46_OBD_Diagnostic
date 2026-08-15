@@ -10,6 +10,7 @@ import android.os.Build
 import android.os.Bundle
 import android.view.View
 import android.widget.Button
+import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
@@ -28,7 +29,7 @@ class MainActivity : AppCompatActivity() {
     private external fun calculateChecksumNative(data: ByteArray): Byte
     private external fun parseDmeLiveDataNative(data: ByteArray): FloatArray
 
-    private val bluetoothManager = com.dario.e46.BluetoothManager()
+    private lateinit var bluetoothManager: com.dario.e46.BluetoothManager
     private val REQUEST_BT_PERMISSIONS = 101
 
     // Layout Container per visibilità dinamica
@@ -50,6 +51,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnConnect: Button
     private lateinit var btnMockToggle: Button
     private lateinit var btnDisconnect: Button
+
+    // Console Log UI
+    private lateinit var tvLogConsole: TextView
 
     // Stato Moduli e Connessione
     private var isDmeAvailable = false
@@ -81,7 +85,17 @@ class MainActivity : AppCompatActivity() {
         btnMockToggle = findViewById(R.id.btnMockToggle)
         btnDisconnect = findViewById(R.id.btnDisconnect)
 
-        // Impostazione stato iniziale dell'interfaccia (mostra solo il box di scelta)
+        // Console Log
+        tvLogConsole = findViewById(R.id.tvLogConsole)
+
+        // Inizializzazione del BluetoothManager con supporto Log su UI e File TXT
+        bluetoothManager = com.dario.e46.BluetoothManager(this) { logLine ->
+            tvLogConsole.append("$logLine\n")
+            val scroll = tvLogConsole.parent as? ScrollView
+            scroll?.post { scroll.fullScroll(View.FOCUS_DOWN) }
+        }
+
+        // Impostazione stato iniziale dell'interfaccia
         showInitialConnectionState()
 
         btnConnect.setOnClickListener {
@@ -109,9 +123,6 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /**
-     * Mostra solo il box iniziale con Connetti e Simulatore Offline
-     */
     private fun showInitialConnectionState() {
         layoutConnectionBox.visibility = View.VISIBLE
         layoutDiagnosticPanel.visibility = View.GONE
@@ -119,23 +130,16 @@ class MainActivity : AppCompatActivity() {
         tvConnectionStatus.setTextColor(ContextCompat.getColor(this, R.color.text_gray))
     }
 
-    /**
-     * Apre l'interfaccia diagnostica completa nascondendo il box di scelta
-     */
     private fun showActiveDiagnosticState() {
         layoutConnectionBox.visibility = View.GONE
         layoutDiagnosticPanel.visibility = View.VISIBLE
     }
 
-    /**
-     * Sgancia la connessione/simulazione e ripristina la schermata iniziale
-     */
     private fun disconnectAndResetUI() {
         isPollingActive = false
         bluetoothManager.isMockMode = false
         bluetoothManager.close()
 
-        // Reset dei valori visualizzati
         tvRpmValue.text = "0"
         tvTempValue.text = "-- °C"
         tvOilTempValue.text = "-- °C"
@@ -189,7 +193,8 @@ class MainActivity : AppCompatActivity() {
         val pairedDevices: Set<BluetoothDevice>? = adapter.bondedDevices
         val elmDevice = pairedDevices?.firstOrNull {
             it.name?.contains("OBD", ignoreCase = true) == true ||
-                    it.name?.contains("ELM", ignoreCase = true) == true
+                    it.name?.contains("ELM", ignoreCase = true) == true ||
+                    it.name?.contains("POWER", ignoreCase = true) == true
         }
 
         if (elmDevice == null) {
@@ -230,16 +235,27 @@ class MainActivity : AppCompatActivity() {
 
     private fun detectVehicleModules() {
         thread {
+            // Ping DME via DS2
             val dmePing = byteArrayOf(0x12.toByte(), 0x04.toByte(), 0x00.toByte(), 0x16.toByte())
             bluetoothManager.sendCommand(dmePing)
-            Thread.sleep(150)
+            Thread.sleep(200)
             val bufferDme = ByteArray(32)
             val readDme = bluetoothManager.readResponse(bufferDme)
-            isDmeAvailable = readDme > 0
 
+            // Se DS2 non risponde, tentiamo fallback PID OBD-II standard (0100)
+            if (readDme <= 0) {
+                bluetoothManager.sendCommand("0100\r".toByteArray())
+                Thread.sleep(200)
+                val readObdFallback = bluetoothManager.readResponse(bufferDme)
+                isDmeAvailable = readObdFallback > 0
+            } else {
+                isDmeAvailable = true
+            }
+
+            // Ping GM5 via DS2 (Pin 8)
             val gm5Ping = byteArrayOf(0x00.toByte(), 0x04.toByte(), 0x00.toByte(), 0x04.toByte())
             bluetoothManager.sendCommand(gm5Ping)
-            Thread.sleep(150)
+            Thread.sleep(200)
             val bufferGm5 = ByteArray(32)
             val readGm5 = bluetoothManager.readResponse(bufferGm5)
 
@@ -247,19 +263,19 @@ class MainActivity : AppCompatActivity() {
 
             runOnUiThread {
                 if (isDmeAvailable && !isGm5Available) {
-                    tvConnectionStatus.text = "ONLINE: Pin 7 Attivo (DME N42 + Cambio ZF5)"
+                    tvConnectionStatus.text = "ONLINE: Pin 7 Attivo (DME N42 + EGS)"
                     tvConnectionStatus.setTextColor(ContextCompat.getColor(this, android.R.color.holo_green_dark))
                     btnReadGm5.isEnabled = false
                     btnReadGm5.alpha = 0.4f
                     startPowertrainPolling()
                 } else if (isDmeAvailable && isGm5Available) {
-                    tvConnectionStatus.text = "ONLINE: Pin 7+8 Attivi (DME, ZF5 e GM5 OK)"
+                    tvConnectionStatus.text = "ONLINE: Pin 7+8 Attivi (DME, EGS e GM5 OK)"
                     tvConnectionStatus.setTextColor(ContextCompat.getColor(this, android.R.color.holo_green_dark))
                     btnReadGm5.isEnabled = true
                     btnReadGm5.alpha = 1.0f
                     startPowertrainPolling()
                 } else {
-                    tvConnectionStatus.text = "Nessuna risposta dalla K-Line. Chiave in Posizione 2?"
+                    tvConnectionStatus.text = "Nessuna risposta dalla K-Line. Quadro acceso (Posizione 2)?"
                     tvConnectionStatus.setTextColor(ContextCompat.getColor(this, android.R.color.holo_orange_dark))
                 }
             }
@@ -275,7 +291,7 @@ class MainActivity : AppCompatActivity() {
             val egsRequest = byteArrayOf(0x32.toByte(), 0x04.toByte(), 0x00.toByte(), 0x36.toByte())
 
             while (isPollingActive && !bluetoothManager.isMockMode) {
-                // A. DME Live Data
+                // Interrogazione DME (DS2)
                 bluetoothManager.sendCommand(dmeRequest)
                 val dmeBuffer = ByteArray(64)
                 val dmeBytes = bluetoothManager.readResponse(dmeBuffer)
@@ -290,11 +306,14 @@ class MainActivity : AppCompatActivity() {
                             tvVoltageValue.text = "%.1f V".format(parsedDme[4])
                         }
                     }
+                } else {
+                    // Fallback OBD-II Standard se DS2 non risponde
+                    pollObdStandardRpm()
                 }
 
-                Thread.sleep(80)
+                Thread.sleep(100)
 
-                // B. EGS Gear Position
+                // Interrogazione EGS Cambio
                 bluetoothManager.sendCommand(egsRequest)
                 val egsBuffer = ByteArray(32)
                 val egsBytes = bluetoothManager.readResponse(egsBuffer)
@@ -306,14 +325,29 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
 
-                Thread.sleep(120)
+                Thread.sleep(150)
             }
         }
     }
 
-    /**
-     * Lettura ed estrazione errori DTC (funziona sia in reale DS2 che in Simulatore)
-     */
+    private fun pollObdStandardRpm() {
+        // PID 010C per Giri Motore
+        bluetoothManager.sendCommand("010C\r".toByteArray())
+        val buffer = ByteArray(64)
+        val bytes = bluetoothManager.readResponse(buffer)
+        if (bytes > 0) {
+            val response = String(buffer, 0, bytes).replace(" ", "")
+            if (response.contains("410C") && response.length >= 8) {
+                val hexA = response.substring(4, 6).toIntOrNull(16) ?: 0
+                val hexB = response.substring(6, 8).toIntOrNull(16) ?: 0
+                val rpm = ((hexA * 256) + hexB) / 4
+                runOnUiThread {
+                    tvRpmValue.text = rpm.toString()
+                }
+            }
+        }
+    }
+
     private fun readDmeDtcErrors() {
         tvDtcList.text = "Lettura memoria guasti in corso..."
 
@@ -430,7 +464,7 @@ class MainActivity : AppCompatActivity() {
 
             runOnUiThread {
                 if (bytes > 0) {
-                    Toast.makeText(this, "GM5 Risposta ricevuta: ${bytes} byte", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, "GM5 Risposta ricevuta: $bytes byte", Toast.LENGTH_SHORT).show()
                 } else {
                     Toast.makeText(this, "Errore lettura GM5", Toast.LENGTH_SHORT).show()
                 }

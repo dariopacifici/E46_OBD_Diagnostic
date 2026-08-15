@@ -383,6 +383,48 @@
                 </LinearLayout>
             </androidx.cardview.widget.CardView>
 
+            <!-- CARD 4: LOG COMUNICAZIONE SERIALE / BLUETOOTH -->
+            <androidx.cardview.widget.CardView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="16dp"
+                app:cardBackgroundColor="@color/card_bg"
+                app:cardCornerRadius="12dp"
+                app:cardElevation="4dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="16dp">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="LOG COMUNICAZIONE K-LINE / ELM327"
+                        android:textColor="@color/bmw_amber_light"
+                        android:textSize="14sp"
+                        android:textStyle="bold" />
+
+                    <ScrollView
+                        android:layout_width="match_parent"
+                        android:layout_height="120dp"
+                        android:layout_marginTop="8dp"
+                        android:background="#0A0A0A"
+                        android:padding="8dp">
+
+                        <TextView
+                            android:id="@+id/tvLogConsole"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:fontFamily="monospace"
+                            android:text="[LOG] In attesa di comandi...\n"
+                            android:textColor="#00FF00"
+                            android:textSize="11sp" />
+                    </ScrollView>
+                </LinearLayout>
+            </androidx.cardview.widget.CardView>
+
             <!-- PULSANTE DISCONNETTI (IN BASSO) -->
             <Button
                 android:id="@+id/btnDisconnect"
