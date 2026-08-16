@@ -4,202 +4,207 @@ import android.annotation.SuppressLint
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothSocket
 import android.content.Context
-import android.os.Handler
-import android.os.Looper
-import java.io.File
-import java.io.FileWriter
 import java.io.InputStream
 import java.io.OutputStream
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 import java.util.UUID
 
 class BluetoothManager(
     private val context: Context,
-    private val onLogListener: ((String) -> Unit)? = null
+    private val logCallback: (String) -> Unit
 ) {
 
-    private val SPP_UUID: UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB")
-
-    private var socket: BluetoothSocket? = null
-    private var inputStream: InputStream? = null
-    private var outputStream: OutputStream? = null
-
-    @Volatile
+    var isMockMode: Boolean = false
     var isConnected: Boolean = false
         private set
 
-    var isMockMode: Boolean = false
-    private val mainHandler = Handler(Looper.getMainLooper())
+    private var bluetoothSocket: BluetoothSocket? = null
+    private var inputStream: InputStream? = null
+    private var outputStream: OutputStream? = null
 
-    private val logFile: File by lazy {
-        File(context.getExternalFilesDir(null), "e46_diag_log.txt")
-    }
-
-    private fun log(message: String) {
-        val timeStamp = SimpleDateFormat("HH:mm:ss.SSS", Locale.getDefault()).format(Date())
-        val formattedMessage = "[$timeStamp] $message"
-
-        onLogListener?.let { listener ->
-            mainHandler.post { listener(formattedMessage) }
-        }
-
-        writeLogToFile(formattedMessage)
-    }
-
-    private fun writeLogToFile(text: String) {
-        try {
-            val writer = FileWriter(logFile, true)
-            writer.append(text).append("\n")
-            writer.flush()
-            writer.close()
-        } catch (e: Exception) {
-            e.printStackTrace()
-        }
-    }
+    private val MY_UUID: UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB")
 
     @SuppressLint("MissingPermission")
     fun connectToDevice(device: BluetoothDevice?): Boolean {
-        if (isMockMode || device == null) {
-            isMockMode = true
+        if (isMockMode) {
+            logCallback("[MOCK] Connessione simulatore attiva.")
             isConnected = true
-            log("[MOCK] Modalità Simulatore Offline Attiva")
             return true
         }
 
+        if (device == null) {
+            logCallback("[ERRORE] Dispositivo Bluetooth nullo.")
+            return false
+        }
+
+        var socket: BluetoothSocket? = null
+
+        // TENTATIVO 1: Connessione RFCOMM Standard tramite UUID SPP
+        try {
+            logCallback("Connessione a ${device.name} (${device.address}) [Tentativo 1 Standard SPP]...")
+            socket = device.createRfcommSocketToServiceRecord(MY_UUID)
+            socket.connect()
+            logCallback("Connessione riuscita via SPP Standard!")
+        } catch (e1: Exception) {
+            logCallback("Tentativo 1 fallito (${e1.localizedMessage}). Avvio fallback su Canale RFCOMM 1...")
+
+            try {
+                socket?.close()
+            } catch (_: Exception) {}
+
+            // TENTATIVO 2: Fallback su Porta RFCOMM 1 (Reflection) per bypassare errori SDP/read -1
+            try {
+                val createRfcommMethod = device.javaClass.getMethod("createRfcommSocket", Int::class.javaPrimitiveType)
+                socket = createRfcommMethod.invoke(device, 1) as BluetoothSocket
+                socket.connect()
+                logCallback("Connessione riuscita via Fallback (Canale RFCOMM 1)!")
+            } catch (e2: Exception) {
+                logCallback("[ERRORE CRITICO] Falliti entrambi i tentativi di connessione: ${e2.localizedMessage}")
+                close()
+                return false
+            }
+        }
+
+        // Configurazione Stream di I/O e Init Iniziale Adattatore
         return try {
-            log("=== INIZIO CONNESSIONE BUS K-LINE (BMW DS2) ===")
-            log("Connessione a ${device.name} (${device.address})...")
-
-            close() // Pulizia socket precedenti
-
-            socket = device.createRfcommSocketToServiceRecord(SPP_UUID)
-            socket?.connect()
+            bluetoothSocket = socket
             inputStream = socket?.inputStream
             outputStream = socket?.outputStream
             isConnected = true
-            isMockMode = false
 
-            log("Socket Bluetooth Aperto. Inizializzazione ELM327 per DS2/K-Line...")
-            val initialized = initElm327ForBmDs2()
-            if (initialized) {
-                log("ELM327 Pronto: Protocollo ISO 9141-2 configurato")
-            } else {
-                log("[WARN] Inizializzazione ELM327 parziale o bus non rispondente")
-            }
-            initialized
+            initElm327Adapter()
         } catch (e: Exception) {
-            log("[ERRORE CRITICO CONNESSIONE] ${e.message}")
+            logCallback("[ERRORE] Impossibile aprire gli Stream I/O: ${e.localizedMessage}")
             close()
             false
         }
     }
 
+    private fun initElm327Adapter(): Boolean {
+        logCallback("[INIT ELM] Inizializzazione protocollo OBD2 BMW (ISO 14230-4)...")
+
+        val initCommands = listOf(
+            "ATZ", "ATE0", "ATL0", "ATS0", "ATSP5", "ATST32"
+        )
+
+        for (cmd in initCommands) {
+            logCallback("[INIT TX] -> $cmd")
+            val rx = sendCommandAndAwaitPrompt(cmd, timeoutMs = 2000)
+            logCallback("[INIT RX] <- $rx")
+
+            if (rx == "ERROR" || !isConnected) {
+                logCallback("[ERRORE INIT] Inizializzazione fallita al comando $cmd")
+                close()
+                return false
+            }
+            Thread.sleep(100)
+        }
+
+        logCallback("[INIT] Hooking bus K-Line DME...")
+        val dummyRx = sendCommandAndAwaitPrompt("0100", timeoutMs = 4000)
+        logCallback("[INIT BUS] Aggancio: $dummyRx")
+
+        if (dummyRx == "ERROR" || dummyRx.contains("NO DATA")) {
+            logCallback("[ERRORE BUS] Mancato aggancio alla centralina DME")
+            close()
+            return false
+        }
+
+        return true
+    }
+
+    @Synchronized
     fun sendCommandAndAwaitPrompt(command: String, timeoutMs: Long = 2000): String {
-        val cleanCmd = command.trim().uppercase()
-
         if (isMockMode) {
-            return generateMockResponse(cleanCmd)
+            return simulateMockResponse(command)
         }
 
-        if (!isConnected || socket == null) {
-            log("[SKIP TX] Impossibile inviare '$cleanCmd': Socket non connesso")
-            return "ERROR_NOT_CONNECTED"
+        val socket = bluetoothSocket
+        val out = outputStream
+        val input = inputStream
+
+        if (!isConnected || socket == null || out == null || input == null || !socket.isConnected) {
+            logCallback("[ERRORE TX] Socket non connesso o chiuso.")
+            return "ERROR"
         }
 
-        val responseBuffer = StringBuilder()
-        val startTime = System.currentTimeMillis()
+        return try {
+            // Pulizia buffer residuo
+            while (input.available() > 0) {
+                input.read()
+            }
 
-        try {
-            outputStream?.write((cleanCmd + "\r").toByteArray(Charsets.US_ASCII))
-            outputStream?.flush()
-            log("TX -> $cleanCmd")
+            val fullCommand = "$command\r"
+            out.write(fullCommand.toByteArray(Charsets.US_ASCII))
+            out.flush()
 
-            while (System.currentTimeMillis() - startTime < timeoutMs) {
-                if (!isConnected) break
+            val responseBuilder = StringBuilder()
+            val startTime = System.currentTimeMillis()
 
-                if (inputStream != null && inputStream!!.available() > 0) {
-                    val b = inputStream!!.read()
-                    if (b == -1) {
-                        handleDisconnect("EOF Raggiunto su InputStream")
-                        break
-                    }
-                    val c = b.toChar()
-                    if (c == '>') break // Prompt ELM327 trovato
-                    responseBuffer.append(c)
+            while ((System.currentTimeMillis() - startTime) < timeoutMs) {
+                if (input.available() > 0) {
+                    val b = input.read()
+                    if (b == -1) break
+                    val char = b.toChar()
+                    if (char == '>') break
+                    responseBuilder.append(char)
                 } else {
                     Thread.sleep(15)
                 }
             }
+
+            responseBuilder.toString().trim()
+
         } catch (e: Exception) {
-            log("[ERRORE TX/RX] Durante invio '$cleanCmd': ${e.message}")
-            handleDisconnect(e.message ?: "Errore I/O")
-            return "ERROR_IO"
-        }
-
-        val rxResult = responseBuffer.toString().trim()
-        if (rxResult.isNotEmpty()) {
-            log("RX <- $rxResult")
-        } else {
-            log("RX <- [TIMEOUT NO RESPONSE]")
-        }
-        return rxResult
-    }
-
-    private fun initElm327ForBmDs2(): Boolean {
-        // Sequenza specifica per K-Line BMW E46 a 10400 baud / ISO 9141-2
-        val initCommands = listOf(
-            "AT Z",       // Reset ELM327
-            "ATE0",       // Echo OFF
-            "ATL0",       // Linefeed OFF
-            "AT H1",      // Header ON (Per vedere indirizzi DS2)
-            "AT SP 3",    // Protocollo ISO 9141-2 (5 baud init)
-            "AT IB 10",   // Baud rate K-Line standard 10400
-            "AT SI",      // Slow Init manuale della linea K
-            "AT RV"       // Lettura voltaggio batteria per test
-        )
-
-        for (cmd in initCommands) {
-            val res = sendCommandAndAwaitPrompt(cmd, 2500)
-            if (!isConnected) return false
-            Thread.sleep(100)
-        }
-        return true
-    }
-
-    private fun handleDisconnect(reason: String) {
-        if (isConnected) {
-            log("[DISCONNESSIONE RILEVATA] $reason")
-            close()
+            logCallback("[ERRORE COMM] I/O Exception: ${e.localizedMessage}")
+            close() // Pulisce immediatamente le risorse socket/stream anziché impostare solo la flag
+            "ERROR"
         }
     }
-
-    private fun generateMockResponse(command: String): String {
-        Thread.sleep(50)
-        return when (command) {
-            "AT Z" -> "ELM327 v1.5"
-            "ATE0", "ATL0", "AT H1", "AT SP 3", "AT IB 10", "AT SI" -> "OK"
-            "AT RV" -> "14.2V"
-            "12040016" -> "12 04 A0 86"
-            "12040711" -> "12 06 A7 01 03 03 01 CB" // Mock DS2 DTC Response
+    private fun simulateMockResponse(command: String): String {
+        Thread.sleep(50) // Simula la latenza di trasmissione del bus K-Line
+        return when (command.uppercase()) {
+            "ATZ" -> "ELM327 v1.5"
+            "ATE0", "ATL0", "ATS0", "ATSP0" -> "OK"
+            "010C" -> "41 0C 1F 40" // ~2000 RPM
+            "0105" -> "41 05 7B"    // ~83 °C
+            "0111" -> "41 11 33"    // ~20% Farfalla
+            "AT RV" -> "13.8V"
+            "03" -> "43 01 03 03 40" // DTC P0300 e P0340
+            "0100" -> "41 00 BF 9F B9 90"
             else -> "NO DATA"
         }
     }
 
+    /**
+     * Chiude lo stream di I/O, il socket Bluetooth ed effettua il reset dello stato.
+     */
+    @Synchronized
     fun close() {
         isConnected = false
+
         try {
-            log("Chiusura Risorse Socket e Stream...")
             inputStream?.close()
-            outputStream?.close()
-            socket?.close()
         } catch (e: Exception) {
-            // Ignora errori di chiusura socket già chiusi
+            logCallback("[CLOSE] Errore durante la chiusura di inputStream: ${e.message}")
         } finally {
             inputStream = null
+        }
+
+        try {
+            outputStream?.close()
+        } catch (e: Exception) {
+            logCallback("[CLOSE] Errore durante la chiusura di outputStream: ${e.message}")
+        } finally {
             outputStream = null
-            socket = null
+        }
+
+        try {
+            bluetoothSocket?.close()
+            logCallback("[CLOSE] Socket Bluetooth chiuso con successo.")
+        } catch (e: Exception) {
+            logCallback("[CLOSE] Errore durante la chiusura del socket: ${e.message}")
+        } finally {
+            bluetoothSocket = null
         }
     }
 }

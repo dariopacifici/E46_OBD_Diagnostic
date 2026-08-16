@@ -11,44 +11,14 @@
         android:layout_height="wrap_content"
         android:orientation="vertical">
 
-        <!-- HEADER TITOLO CON ICONA VOLANTE E STATO CONNESSIONE -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:paddingBottom="16dp">
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:drawablePadding="10dp"
-                android:gravity="center_vertical"
-                android:text="BMW E46 DIAGNOSTIC"
-                android:textColor="@color/bmw_amber"
-                android:textSize="22sp"
-                android:textStyle="bold"
-                app:drawableStartCompat="@drawable/ic_steering_wheel"
-                app:drawableTint="@color/bmw_amber" />
-
-            <TextView
-                android:id="@+id/tvConnectionStatus"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:text="In attesa di connessione..."
-                android:textColor="@color/text_gray"
-                android:textSize="13sp" />
-        </LinearLayout>
-
-        <!-- 1. BOX SELEZIONE INIZIALE (VISIBILE ALL'AVVIO) -->
+        <!-- STATO CONNESSIONE -->
         <androidx.cardview.widget.CardView
             android:id="@+id/layoutConnectionBox"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="16dp"
             app:cardBackgroundColor="@color/card_bg"
-            app:cardCornerRadius="12dp"
-            app:cardElevation="4dp">
+            app:cardCornerRadius="12dp">
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -57,51 +27,36 @@
                 android:padding="16dp">
 
                 <TextView
-                    android:layout_width="wrap_content"
+                    android:id="@+id/tvConnectionStatus"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="MODALITÀ DI FUNZIONAMENTO"
-                    android:textColor="@color/bmw_amber_light"
-                    android:textSize="14sp"
+                    android:gravity="center"
+                    android:text="Disconnesso"
+                    android:textColor="@color/text_white"
+                    android:textSize="16sp"
                     android:textStyle="bold" />
 
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:layout_marginBottom="16dp"
-                    android:text="Seleziona la modalità per iniziare l'acquisizione dei dati."
-                    android:textColor="@color/text_gray"
-                    android:textSize="12sp" />
-
-                <!-- PULSANTE CONNETTI REALE -->
                 <Button
                     android:id="@+id/btnConnect"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
                     android:backgroundTint="@color/m_blue"
-                    android:paddingVertical="12dp"
-                    android:text="Connetti a OBD Bluetooth"
-                    android:textColor="@color/text_white"
-                    android:textStyle="bold"
-                    app:drawableStartCompat="@drawable/ic_bluetooth"
-                    app:drawableTint="@color/text_white" />
+                    android:text="Connetti a OBDII Bluetooth"
+                    android:textColor="@color/text_white" />
 
-                <!-- PULSANTE SIMULATORE OFFLINE -->
                 <Button
                     android:id="@+id/btnMockToggle"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
+                    android:layout_marginTop="8dp"
                     android:backgroundTint="@color/card_bg"
-                    android:paddingVertical="12dp"
-                    android:text="Attiva Simulatore Offline"
-                    android:textColor="@color/bmw_amber"
-                    app:drawableStartCompat="@drawable/ic_developer_mode"
-                    app:drawableTint="@color/bmw_amber" />
+                    android:text="Modalità Simulatore (Offline)"
+                    android:textColor="@color/bmw_amber" />
             </LinearLayout>
         </androidx.cardview.widget.CardView>
 
-        <!-- 2. PANNELLO DIAGNOSTICO COMPLETO (NASCOSTO ALL'AVVIO) -->
+        <!-- PANNELLO DIAGNOSTICO -->
         <LinearLayout
             android:id="@+id/layoutDiagnosticPanel"
             android:layout_width="match_parent"
@@ -109,14 +64,13 @@
             android:orientation="vertical"
             android:visibility="gone">
 
-            <!-- CARD 1: POWERTRAIN - DME N42 + CAMBIO ZF5 (PIN 7) -->
+            <!-- TELEMETRIA REAL-TIME (DME) -->
             <androidx.cardview.widget.CardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="16dp"
                 app:cardBackgroundColor="@color/card_bg"
-                app:cardCornerRadius="12dp"
-                app:cardElevation="4dp">
+                app:cardCornerRadius="12dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -127,80 +81,57 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:drawablePadding="8dp"
-                        android:gravity="center_vertical"
-                        android:text="POWERTRAIN - DME N42 &amp; CAMBIO ZF5"
-                        android:textColor="@color/bmw_amber_light"
-                        android:textSize="14sp"
-                        android:textStyle="bold"
-                        app:drawableStartCompat="@drawable/ic_engine"
-                        app:drawableTint="@color/bmw_amber_light" />
+                        android:text="TELEMETRIA DME (N42B20)"
+                        android:textColor="@color/bmw_amber"
+                        android:textSize="16sp"
+                        android:textStyle="bold" />
 
-                    <!-- SEZIONE CAMBIO AUTOMATICO ZF5 -->
-                    <LinearLayout
+                    <GridLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="12dp"
-                        android:background="#121212"
-                        android:gravity="center"
-                        android:orientation="vertical"
-                        android:padding="12dp">
+                        android:columnCount="2"
+                        android:rowCount="2">
 
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="MARCIA INSERITA (EGS ZF5)"
-                            android:textColor="@color/text_gray"
-                            android:textSize="11sp"
-                            android:textStyle="bold" />
-
-                        <TextView
-                            android:id="@+id/tvGearValue"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="P"
-                            android:textColor="@color/bmw_amber"
-                            android:textSize="42sp"
-                            android:textStyle="bold" />
-                    </LinearLayout>
-
-                    <!-- RIGA 1: RPM E TEMP REFRIGERANTE -->
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="12dp"
-                        android:orientation="horizontal">
-
+                        <!-- GIRI MOTORE -->
                         <LinearLayout
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:gravity="center"
-                            android:orientation="vertical">
+                            android:layout_columnWeight="1"
+                            android:orientation="vertical"
+                            android:padding="8dp">
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="Giri Motore"
+                                android:textColor="@color/text_gray"
+                                android:textSize="12sp" />
 
                             <TextView
                                 android:id="@+id/tvRpmValue"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="0"
+                                android:text="-- RPM"
                                 android:textColor="@color/text_white"
-                                android:textSize="26sp"
+                                android:textSize="20sp"
                                 android:textStyle="bold" />
+                        </LinearLayout>
+
+                        <!-- TEMP REFRIGERANTE -->
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_columnWeight="1"
+                            android:orientation="vertical"
+                            android:padding="8dp">
 
                             <TextView
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="GIRI / MIN"
+                                android:text="Temp. Acqua"
                                 android:textColor="@color/text_gray"
-                                android:textSize="11sp" />
-                        </LinearLayout>
-
-                        <LinearLayout
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:gravity="center"
-                            android:orientation="vertical">
+                                android:textSize="12sp" />
 
                             <TextView
                                 android:id="@+id/tvTempValue"
@@ -208,239 +139,149 @@
                                 android:layout_height="wrap_content"
                                 android:text="-- °C"
                                 android:textColor="@color/text_white"
-                                android:textSize="26sp"
+                                android:textSize="20sp"
                                 android:textStyle="bold" />
-
-                            <TextView
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="TEMP. REFRIGERANTE"
-                                android:textColor="@color/text_gray"
-                                android:textSize="11sp" />
                         </LinearLayout>
-                    </LinearLayout>
 
-                    <View
-                        android:layout_width="match_parent"
-                        android:layout_height="1dp"
-                        android:layout_marginVertical="12dp"
-                        android:background="#2C2C2C" />
-
-                    <!-- RIGA 2: TEMP OLIO TÖNS E VOLTAGGIO -->
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="horizontal">
-
+                        <!-- POSIZIONE FARFALLA (THROTTLE) -->
                         <LinearLayout
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:gravity="center"
-                            android:orientation="vertical">
+                            android:layout_columnWeight="1"
+                            android:orientation="vertical"
+                            android:padding="8dp">
 
                             <TextView
-                                android:id="@+id/tvOilTempValue"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="-- °C"
+                                android:text="Farfalla (Throttle)"
+                                android:textColor="@color/text_gray"
+                                android:textSize="12sp" />
+
+                            <TextView
+                                android:id="@+id/tvThrottleValue"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="-- %"
                                 android:textColor="@color/text_white"
-                                android:textSize="26sp"
+                                android:textSize="20sp"
                                 android:textStyle="bold" />
+                        </LinearLayout>
+
+                        <!-- TENSIONE BATTERIA -->
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_columnWeight="1"
+                            android:orientation="vertical"
+                            android:padding="8dp">
 
                             <TextView
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="TEMP. OLIO (TÖNS)"
+                                android:text="Tensione Batteria"
                                 android:textColor="@color/text_gray"
-                                android:textSize="11sp" />
-                        </LinearLayout>
-
-                        <LinearLayout
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:gravity="center"
-                            android:orientation="vertical">
+                                android:textSize="12sp" />
 
                             <TextView
                                 android:id="@+id/tvVoltageValue"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:text="-- V"
-                                android:textColor="@color/bmw_amber"
-                                android:textSize="26sp"
+                                android:textColor="@color/text_white"
+                                android:textSize="20sp"
                                 android:textStyle="bold" />
-
-                            <TextView
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="TENSIONE BATTERIA"
-                                android:textColor="@color/text_gray"
-                                android:textSize="11sp" />
                         </LinearLayout>
-                    </LinearLayout>
+                    </GridLayout>
                 </LinearLayout>
             </androidx.cardview.widget.CardView>
 
-            <!-- CARD 2: DIAGNOSTICA GUASTI (DTC) -->
+            <!-- SEZIONE DTC ED ERRORE -->
             <androidx.cardview.widget.CardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="16dp"
                 app:cardBackgroundColor="@color/card_bg"
-                app:cardCornerRadius="12dp"
-                app:cardElevation="4dp">
+                app:cardCornerRadius="12dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
                     android:padding="16dp">
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:drawablePadding="8dp"
-                        android:gravity="center_vertical"
-                        android:text="MEMORIA ERRORI CENTRALINA (DTC)"
-                        android:textColor="@color/bmw_amber_light"
-                        android:textSize="14sp"
-                        android:textStyle="bold"
-                        app:drawableStartCompat="@drawable/ic_warning"
-                        app:drawableTint="@color/bmw_amber_light" />
-
-                    <TextView
-                        android:id="@+id/tvDtcList"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
-                        android:background="#181818"
-                        android:padding="12dp"
-                        android:text="Premere 'Leggi Errori DME' per scansionare."
-                        android:textColor="@color/text_white"
-                        android:textSize="13sp" />
 
                     <Button
                         android:id="@+id/btnReadDtc"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
                         android:backgroundTint="@color/m_purple"
-                        android:text="Leggi Errori DME (DTC)"
+                        android:text="Leggi Codici Errore (DTC)"
+                        android:textColor="@color/text_white" />
+
+                    <TextView
+                        android:id="@+id/tvDtcList"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:text="Nessuna scansione effettuata."
                         android:textColor="@color/text_white"
-                        app:drawableStartCompat="@drawable/ic_warning"
-                        app:drawableTint="@color/text_white" />
+                        android:textSize="14sp" />
                 </LinearLayout>
             </androidx.cardview.widget.CardView>
 
-            <!-- CARD 3: GM5 BODY MODULE (PIN 8) -->
+            <!-- SEZIONE GM5 E CONTROLLI -->
             <androidx.cardview.widget.CardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="16dp"
                 app:cardBackgroundColor="@color/card_bg"
-                app:cardCornerRadius="12dp"
-                app:cardElevation="4dp">
+                app:cardCornerRadius="12dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
                     android:padding="16dp">
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:drawablePadding="8dp"
-                        android:gravity="center_vertical"
-                        android:text="GM5 - MODULO CENTRALIZZATO (PIN 8)"
-                        android:textColor="@color/bmw_amber_light"
-                        android:textSize="14sp"
-                        android:textStyle="bold"
-                        app:drawableStartCompat="@drawable/ic_door"
-                        app:drawableTint="@color/bmw_amber_light" />
-
-                    <TextView
-                        android:id="@+id/tvGm5Status"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
-                        android:text="Stato porte: --"
-                        android:textColor="@color/text_white"
-                        android:textSize="14sp" />
 
                     <Button
                         android:id="@+id/btnReadGm5"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
                         android:backgroundTint="@color/card_bg"
-                        android:text="Interroga Modulo GM5"
-                        android:textColor="@color/bmw_amber"
-                        app:drawableStartCompat="@drawable/ic_door"
-                        app:drawableTint="@color/bmw_amber" />
-                </LinearLayout>
-            </androidx.cardview.widget.CardView>
-
-            <!-- CARD 4: LOG COMUNICAZIONE SERIALE / BLUETOOTH -->
-            <androidx.cardview.widget.CardView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="16dp"
-                app:cardBackgroundColor="@color/card_bg"
-                app:cardCornerRadius="12dp"
-                app:cardElevation="4dp">
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:padding="16dp">
+                        android:text="Test Modulo GM5 (Pin 8)"
+                        android:textColor="@color/bmw_amber" />
 
                     <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="LOG COMUNICAZIONE K-LINE / ELM327"
-                        android:textColor="@color/bmw_amber_light"
-                        android:textSize="14sp"
-                        android:textStyle="bold" />
-
-                    <ScrollView
+                        android:id="@+id/tvGm5Status"
                         android:layout_width="match_parent"
-                        android:layout_height="120dp"
+                        android:layout_height="wrap_content"
                         android:layout_marginTop="8dp"
-                        android:background="#0A0A0A"
-                        android:padding="8dp">
-
-                        <TextView
-                            android:id="@+id/tvLogConsole"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:fontFamily="monospace"
-                            android:text="[LOG] In attesa di comandi...\n"
-                            android:textColor="#00FF00"
-                            android:textSize="11sp" />
-                    </ScrollView>
+                        android:text="Stato GM5: Inattivo"
+                        android:textColor="@color/text_gray"
+                        android:textSize="13sp" />
                 </LinearLayout>
             </androidx.cardview.widget.CardView>
 
-            <!-- PULSANTE DISCONNETTI (IN BASSO) -->
             <Button
                 android:id="@+id/btnDisconnect"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:layout_marginBottom="16dp"
                 android:backgroundTint="@color/m_red"
-                android:paddingVertical="12dp"
                 android:text="Disconnetti"
-                android:textColor="@color/text_white"
-                android:textStyle="bold"
-                app:drawableStartCompat="@drawable/ic_power_settings"
-                app:drawableTint="@color/text_white" />
+                android:textColor="@color/text_white" />
 
+            <!-- LOG CONSOLE -->
+            <TextView
+                android:id="@+id/tvLogConsole"
+                android:layout_width="match_parent"
+                android:layout_height="120dp"
+                android:layout_marginTop="16dp"
+                android:background="#101010"
+                android:padding="8dp"
+                android:scrollbars="vertical"
+                android:textColor="#00FF00"
+                android:textSize="11sp"
+                android:typeface="monospace" />
         </LinearLayout>
-
     </LinearLayout>
 </ScrollView>
